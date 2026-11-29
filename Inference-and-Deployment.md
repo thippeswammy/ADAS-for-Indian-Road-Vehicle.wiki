@@ -4,6 +4,14 @@ This page covers running real-time inference from **Hugging Face Hub (model-only
 
 ---
 
+## Sample ADAS Model Inference Output
+
+https://github.com/user-attachments/assets/c799c248-3dcf-4942-b0d6-d8d7b0c3a33e
+
+📹 **Full HD Demo Video**: [Watch on Google Drive](https://drive.google.com/file/d/112LswURMs_aveyLxTfg6pWAl1nmTxpx8/view?usp=drive_link)
+
+---
+
 ## Unified CLI Inference (`inference/predict_video.py`)
 
 ### 1. Run Directly from Hugging Face Hub (Model-Only, No Dataset Needed)

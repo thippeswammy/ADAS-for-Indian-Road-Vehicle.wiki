@@ -4,6 +4,14 @@ Welcome to the technical documentation wiki for **ADAS for Indian Road Vehicle**
 
 ---
 
+## Live ADAS Inference Demo
+
+https://github.com/user-attachments/assets/c799c248-3dcf-4942-b0d6-d8d7b0c3a33e
+
+📹 **Full HD Demo Video**: [Watch on Google Drive](https://drive.google.com/file/d/112LswURMs_aveyLxTfg6pWAl1nmTxpx8/view?usp=drive_link)
+
+---
+
 ## Why Indian Roads Require Dedicated Perception Models
 
 Standard ADAS datasets (such as KITTI, Cityscapes, or BDD100K) assume well-marked lanes, predictable curbs, and homogeneous vehicle classes. Indian driving environments differ significantly:

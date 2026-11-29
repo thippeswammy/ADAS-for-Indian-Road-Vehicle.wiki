@@ -40,6 +40,10 @@ All generated diagnostic artifacts are versioned in `Model/RoadSeg/`:
 | :---: | :---: |
 | ![Training Curves](https://raw.githubusercontent.com/thippeswammy/ADAS-for-Indian-Road-Vehicle/master/Model/RoadSeg/results.png) | ![Validation Predictions](https://raw.githubusercontent.com/thippeswammy/ADAS-for-Indian-Road-Vehicle/master/Model/RoadSeg/val_batch0_pred.jpg) |
 
+### End-to-End Inference Demo Video
+
+https://github.com/user-attachments/assets/c799c248-3dcf-4942-b0d6-d8d7b0c3a33e
+
 ---
 
 ## 3. Resolution vs. Speed & Hardware Telemetry
