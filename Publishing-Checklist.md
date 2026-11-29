@@ -1,84 +1,110 @@
-# Publishing Checklist (GitHub, GitHub Wiki & Hugging Face)
+# Publishing Checklist (GitHub, GitHub Wiki & Hugging Face Model + Dataset)
 
-Follow this step-by-step release checklist when you are ready to publish your updated repository, Wiki documentation, and trained model weights (`best.pt`).
+Follow this step-by-step release checklist to publish the code to **GitHub**, sync the **Live GitHub Wiki**, and publish **both the Model and Paired Video Dataset** to **Hugging Face Hub**.
 
 ---
 
-## Step 1 — Publish the Code & Docs to GitHub
+## Step 1 — Push Code & Documentation to GitHub
 
-1. Review your working tree and make sure no large weight files (`*.pt`) or local datasets are staged:
+1. Confirm no large weights (`*.pt`) or video files (`*.mp4`) are accidentally staged:
    ```bash
    git status
    ```
-2. Commit and push to `origin/master` (or your release branch):
+2. Commit and push to `origin/master`:
    ```bash
    git add .
-   git commit -m "Restructure repository, clean CLI scripts, and add GitHub Wiki & Hugging Face Model Card"
+   git commit -m "Restructure repo, add HF model/dataset loaders, paired-video YOLO API, and docs"
    git push origin master
    ```
-3. (Optional) Create a versioned GitHub Release (e.g., `v2.0.0`) and attach release notes summarizing the restructured architecture and model metrics.
 
 ---
 
-## Step 2 — Publish the GitHub Wiki
+## Step 2 — Sync Updates to the Live GitHub Wiki
 
-GitHub Wikis are hosted in a separate Git repository at `https://github.com/thippeswammy/ADAS-for-Indian-Road-Vehicle.wiki.git`.
+GitHub Wikis live in `https://github.com/thippeswammy/ADAS-for-Indian-Road-Vehicle.wiki.git` (with `_Sidebar.md` and `_Footer.md` automatically rendered on every page):
 
-1. On GitHub, open your repository **Settings → Features** and ensure **Wikis** is enabled. Create one initial placeholder page in the GitHub UI if the Wiki has never been initialized yet.
-2. Clone the Wiki repository into a temporary folder outside the project:
-   ```bash
-   git clone https://github.com/thippeswammy/ADAS-for-Indian-Road-Vehicle.wiki.git /tmp/adas-wiki
-   ```
-3. Copy all Markdown files from `wiki/` into `/tmp/adas-wiki`:
-   ```bash
-   cp wiki/*.md /tmp/adas-wiki/
-   ```
-4. Commit and push the Wiki:
-   ```bash
-   cd /tmp/adas-wiki
-   git add .
-   git commit -m "Publish structured ADAS Indian Road Vehicle Wiki documentation"
-   git push origin master
-   ```
-5. Verify on GitHub that the **Wiki** tab displays `Home`, the persistent `_Sidebar` navigation, and all internal links cleanly.
+```bash
+git clone https://github.com/thippeswammy/ADAS-for-Indian-Road-Vehicle.wiki.git /tmp/adas-wiki
+cp wiki/*.md /tmp/adas-wiki/
+cd /tmp/adas-wiki
+git add *.md
+git commit -m "Update ADAS Indian Road Vehicle Wiki documentation"
+git push origin master
+```
 
 ---
 
-## Step 3 — Publish the Model to Hugging Face Hub
+## Step 3 — Publish the Pretrained Model to Hugging Face Hub (Model-Only Repo)
 
-1. Install the Hugging Face CLI and authenticate:
+1. Verify Hugging Face CLI authentication (`Thippeswammy`):
    ```bash
-   pip install -U huggingface_hub
-   hf auth login
+   hf auth whoami
    ```
-2. Create a new Model repository on Hugging Face (for example: `thippeswammy/adas-indian-road-yolov8l-seg`):
+2. Create the Model repository on Hugging Face:
    ```bash
-   hf repo create adas-indian-road-yolov8l-seg --repo-type model
+   hf repo create Thippeswammy/adas-indian-road-yolov8l-seg --repo-type model
    ```
-3. Update the placeholder repo ID (`<HF_USERNAME>/adas-indian-road-yolov8l-seg`) inside `huggingface/README.md` with your actual Hugging Face repo ID.
-4. Prepare a clean staging folder containing the Model Card, weights, training config, and key plots:
+3. *(Optional)* Generate a crisp side-by-side inference demo clip to include on the Model Card:
    ```bash
-   mkdir -p /tmp/hf-roadseg/assets
-   cp huggingface/README.md /tmp/hf-roadseg/README.md
-   cp weights/best.pt /tmp/hf-roadseg/best.pt
-   cp Model/RoadSeg/args.yaml /tmp/hf-roadseg/args.yaml
-   cp Model/RoadSeg/results.csv /tmp/hf-roadseg/results.csv
-   cp Model/RoadSeg/results.png Model/RoadSeg/val_batch0_pred.jpg Model/RoadSeg/MaskPR_curve.png Model/RoadSeg/confusion_matrix_normalized.png /tmp/hf-roadseg/assets/
+   python inference/predict_video.py \
+     --source /path/to/originalVideoDataset.mp4 \
+     --road-model weights/best.pt \
+     --resolution 854 480 \
+     --side-by-side \
+     --max-frames 300 \
+     --no-display \
+     --save outputs/demo_inference.mp4
    ```
-5. Upload everything to the Hugging Face Hub:
+4. Stage the Model Card, weights, training logs, diagnostic plots, and demo clip:
    ```bash
-   hf upload thippeswammy/adas-indian-road-yolov8l-seg /tmp/hf-roadseg . --repo-type model
+   mkdir -p /tmp/hf-roadseg-model/assets
+   cp huggingface/model/README.md /tmp/hf-roadseg-model/README.md
+   cp weights/best.pt /tmp/hf-roadseg-model/best.pt
+   cp Model/RoadSeg/args.yaml /tmp/hf-roadseg-model/args.yaml
+   cp Model/RoadSeg/results.csv /tmp/hf-roadseg-model/results.csv
+   cp Model/RoadSeg/results.png \
+      Model/RoadSeg/val_batch0_pred.jpg \
+      Model/RoadSeg/MaskPR_curve.png \
+      Model/RoadSeg/confusion_matrix_normalized.png \
+      /tmp/hf-roadseg-model/assets/
+   # If generated:
+   cp outputs/demo_inference.mp4 /tmp/hf-roadseg-model/assets/demo_inference.mp4
    ```
-6. Verify on `https://huggingface.co/thippeswammy/adas-indian-road-yolov8l-seg`:
-   - YAML metadata tags (`image-segmentation`, `ultralytics`, `mit`) render properly.
-   - Evaluation metrics appear in the right-hand Model Index panel.
-   - Embedded images under `assets/` render properly.
+5. Upload the Model repository:
+   ```bash
+   hf upload Thippeswammy/adas-indian-road-yolov8l-seg /tmp/hf-roadseg-model . --repo-type model
+   ```
 
 ---
 
-## Step 4 — Cross-Link GitHub, Wiki, and Hugging Face
+## Step 4 — Publish the Paired Video Dataset to Hugging Face Hub (Dataset Repo)
 
-Once the Hugging Face model URL is live:
-1. Replace the Hugging Face badge & download placeholder in the root `README.md` with your live `https://huggingface.co/...` URL.
-2. Update the Hugging Face link in `wiki/_Sidebar.md` and push the Wiki update.
-3. Add the GitHub Repository and GitHub Wiki links in the Hugging Face repo settings / Model Card.
+1. Create the Dataset repository on Hugging Face:
+   ```bash
+   hf repo create Thippeswammy/adas-indian-road-dataset --repo-type dataset
+   ```
+2. Upload the Dataset Card and both frame-aligned MP4 videos (`originalVideoDataset.mp4` + `maskVideoDataset.mp4`):
+   ```bash
+   hf upload Thippeswammy/adas-indian-road-dataset huggingface/dataset/README.md README.md --repo-type dataset
+   hf upload Thippeswammy/adas-indian-road-dataset /path/to/originalVideoDataset.mp4 originalVideoDataset.mp4 --repo-type dataset
+   hf upload Thippeswammy/adas-indian-road-dataset /path/to/maskVideoDataset.mp4 maskVideoDataset.mp4 --repo-type dataset
+   ```
+   > **Tip:** Hugging Face `hf upload` automatically handles multi-GB files via Xet/LFS chunked resumable uploads.
+
+---
+
+## Step 5 — End-to-End Smoke Verification
+
+After both Hugging Face repos are live, test both user paths cleanly:
+
+```bash
+# 1. Model-only download & inference test
+python hub/hf_loader.py model --output-dir /tmp/test_weights
+
+# 2. Dataset download + quick 100-frame YOLO conversion test
+python data_processing/video_pair_to_yolo.py \
+  --hf-dataset-repo Thippeswammy/adas-indian-road-dataset \
+  --download-dir /tmp/test_videos \
+  --output-dir /tmp/test_yolo \
+  --max-frames 100
+```

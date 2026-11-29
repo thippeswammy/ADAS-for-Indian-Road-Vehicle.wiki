@@ -1,37 +1,105 @@
 # Dataset Preparation
 
-This guide documents how the Indian Road ADAS dataset was constructed and how to prepare your own YOLO segmentation dataset or convert the public **Indian Driving Dataset (IDD 20k-II)**.
+This guide documents the **paired-video storage format** (`originalVideoDataset.mp4` + `maskVideoDataset.mp4`) and the official Python API / CLI (`data_processing/video_pair_to_yolo.py`) for unpacking it into a ready-to-train Ultralytics YOLO segmentation dataset.
 
 ---
 
-## Custom Indian Road Dataset Summary
+## Paired Video Dataset Specification
 
-| Attribute | Description |
-| :--- | :--- |
-| **Source Footage** | 40 dashcam videos recorded across Indian roads |
-| **Extracted & Annotated Frames** | 45,000+ frames (full pool >53,000 frames; primarily `1920×1080` and `2520×1080`) |
-| **Road Types** | National/state highways, urban streets, semi-urban junctions, rural roads |
-| **Conditions** | Sunny daylight, overcast/cloudy, monsoon rain, and nighttime lighting |
-| **Annotation Method** | Semi-automated polygon mask extraction using **SAM2 (Segment Anything Model 2)** |
-| **Splits** | **80%** Train / **10%** Validation / **10%** Test |
-| **Class Schema (`RoadSeg`)** | Single class (`0: road`) |
+To keep downloads fast and storage compact (~6.2 GB instead of >100 GB of uncompressed Full HD images), all **53,611** verified Indian road frames and masks are stored as two strictly 1-to-1 frame-aligned MP4 videos:
+
+| File | Resolution | FPS | Frames | Size | Format |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| **`originalVideoDataset.mp4`** | `1920 × 1080` | `30.00` | `53,611` | `~5.5 GB` | Forward-facing Indian dashcam RGB footage (40 merged driving sessions across highways, urban arteries, and rural roads in sunny, cloudy, rainy, and night lighting). |
+| **`maskVideoDataset.mp4`** | `1920 × 1080` | `30.00` | `53,611` | `~722 MB` | Frame-aligned binary white-on-black road masks (`255` = `road`, `0` = `background`), annotated with **SAM2 (Segment Anything Model 2)** and verified. |
+
+- **Hugging Face Dataset Hub**: `Thippeswammy/adas-indian-road-dataset`
+- **Class Schema (`RoadSeg`)**: Single class (`0: road`)
 
 ---
 
-## Expected YOLO Segmentation Directory Structure
+## Official Video-to-YOLO Conversion API & CLI (`data_processing/video_pair_to_yolo.py`)
 
-Ultralytics YOLOv8-Seg expects paired `images/` and `labels/` directories under each split:
+### CLI Usage — Local Paired Videos
+
+```bash
+python data_processing/video_pair_to_yolo.py \
+  --original-video /path/to/originalVideoDataset.mp4 \
+  --mask-video /path/to/maskVideoDataset.mp4 \
+  --output-dir dataset/indian_road_yolo \
+  --train-split 0.8 --val-split 0.1 --test-split 0.1 \
+  --split-mode block \
+  --stride 1
+```
+
+### CLI Usage — Auto-Download from Hugging Face + Convert
+
+```bash
+python data_processing/video_pair_to_yolo.py \
+  --hf-dataset-repo Thippeswammy/adas-indian-road-dataset \
+  --download-dir dataset_videos \
+  --output-dir dataset/indian_road_yolo \
+  --train-split 0.8 --val-split 0.1 --test-split 0.1 \
+  --split-mode block \
+  --stride 1
+```
+
+### Python API
+
+```python
+from data_processing.video_pair_to_yolo import (
+    build_from_hf,
+    build_yolo_dataset_from_videos,
+    mask_to_yolo_polygons,
+)
+
+# 1. Convert local paired videos
+summary = build_yolo_dataset_from_videos(
+    original_video="/path/to/originalVideoDataset.mp4",
+    mask_video="/path/to/maskVideoDataset.mp4",
+    output_dir="dataset/indian_road_yolo",
+    train_split=0.8,
+    val_split=0.1,
+    test_split=0.1,
+    split_mode="block",    # prevents consecutive 30 FPS frames leaking across splits
+    stride=1,              # set stride=5 for faster 10k-frame prototyping
+    resize=(854, 480),     # optional; omit for native 1920x1080
+    save_masks=False,      # set True to also export PNG masks for pixel-level IoU evaluation
+)
+print("Generated data.yaml:", summary.data_yaml)
+
+# 2. Or download directly from Hugging Face Dataset Hub and unpack
+summary = build_from_hf(
+    dataset_repo="Thippeswammy/adas-indian-road-dataset",
+    download_dir="dataset_videos",
+    output_dir="dataset/indian_road_yolo",
+)
+```
+
+### Key Conversion Options
+
+| Option | Default | Purpose |
+| :--- | :---: | :--- |
+| `--split-mode` | `block` | `block` (20 contiguous temporal blocks — prevents 30 FPS frame leakage while keeping scene diversity), `sequential`, or `random`. |
+| `--stride` | `1` | Extract every *N*-th frame (`1` = all 53,611 frames; `5` = ~10,722 frames). |
+| `--max-frames` | `None` | Optional cap on extracted frames (handy for smoke tests). |
+| `--resize W H` | Native | Optional resize during extraction (e.g., `854 480` or `640 640`). |
+| `--mask-threshold` | `127` | Thresholds grayscale MP4 mask frames cleanly to eliminate compression ringing. |
+| `--morph-kernel` | `3` | Morphological open/close cleanup before contour extraction (`0` disables). |
+| `--save-masks` | `False` | Also saves binary PNG masks under `<split>/masks/` for pixel-level IoU/superpixel evaluation. |
+
+---
+
+## Generated YOLO Dataset Directory Layout
 
 ```text
-dataset/
-├── data.yaml
+dataset/indian_road_yolo/
+├── data.yaml                # Ready to pass to `training/train.py --data ...`
+├── dataset_summary.json     # Exact frame counts, split ratios & resolution metadata
 ├── train/
-│   ├── images/
-│   │   ├── frame_0001.jpg
-│   │   └── ...
-│   └── labels/
-│       ├── frame_0001.txt
-│       └── ...
+│   ├── images/              # frame_000000.jpg ...
+│   ├── labels/              # frame_000000.txt (normalized polygon coordinates)
+│   └── masks/               # (optional, when --save-masks is enabled)
 ├── valid/
 │   ├── images/
 │   └── labels/
@@ -40,49 +108,12 @@ dataset/
     └── labels/
 ```
 
-### Label File Format (`.txt`)
-
-Each line represents one segmented object polygon using normalized `(x, y)` coordinates in `[0.0, 1.0]`:
-
-```text
-0 0.000000 0.785256 0.316707 0.610043 0.451923 0.557692 ... 0.000000 0.999074
-```
-
-### `data.yaml` Configuration
-
-Start from `configs/road_dataset.example.yaml`:
-
-```yaml
-path: /path/to/dataset
-train: train/images
-val: valid/images
-test: test/images
-
-nc: 1
-names:
-  0: road
-```
-
 ---
 
-## Dataset Creation & Augmentation Tools
+## Additional Dataset Utilities
 
-All dataset utilities live under `data_processing/`:
-
-### 1. From Raw Videos or Annotated Image/Mask Pairs
-- `data_processing/yolo_dataset_creator/create_yolo_folders.py`: Initializes `train/`, `valid/`, `test/` folders and writes `data.yaml`.
-- `data_processing/yolo_dataset_creator/dataset_creator_from_images.py`: Converts paired RGB images and binary road masks into normalized YOLO polygons while applying GPU/CPU offline augmentations:
-  - Gaussian blur & average blur (simulating motion/rain blur)
-  - Gaussian noise & salt-and-pepper noise (simulating low-light sensor noise)
-  - Multi-threaded batch saving with `ThreadPoolExecutor`
-- `data_processing/yolo_dataset_creator/dataset_creator_from_video.py`: Extracts video frames and applies Albumentations pipelines directly into YOLO format.
-
-### 2. Converting IDD 20k-II (Indian Driving Dataset)
-If you want to train or evaluate on the public **IDD 20k-II** multi-class benchmark:
-- Use `data_processing/idd_converter/idd_dataset_segmentation.py` to convert `*_gtFine_polygons.json` annotations into normalized YOLO `.txt` label files and automatically print the class-to-ID `names` YAML mapping.
-
-### 3. Verifying Masks & Polygons
-Before launching a long training run, visually verify your labels:
-- `data_processing/mask_helpers/yolo_format_to_mask.py`: Rasterizes YOLO `.txt` polygon labels back into mask images for bulk QC.
-- `data_processing/mask_helpers/check_mask_file.py`: Renders a polygon overlay side-by-side with its source RGB image.
-- `evaluation/resolution/select_image_resolutions.py`: Audits image resolutions across a large dataset directory.
+- **IDD 20k-II Converter**: `data_processing/idd_converter/idd_dataset_segmentation.py` converts multi-class IDD polygon JSONs to YOLO format.
+- **Image/Mask Augmentation Creator**: `data_processing/yolo_dataset_creator/dataset_creator_from_images.py` builds augmented YOLO sets with Gaussian/average blur and Gaussian/salt-and-pepper noise.
+- **Mask Quality Verification**:
+  - `data_processing/mask_helpers/check_mask_file.py --image <img> --label <txt>`
+  - `data_processing/mask_helpers/yolo_format_to_mask.py --images-dir ... --labels-dir ... --output-dir ...`

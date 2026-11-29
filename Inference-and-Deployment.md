@@ -1,26 +1,41 @@
 # Inference & Deployment
 
-This page covers running real-time inference on videos, image folders, and live cameras, as well as exporting the trained model for edge ADAS hardware.
+This page covers running real-time inference from **Hugging Face Hub (model-only)** or local weights, generating side-by-side ADAS demo clips, and exporting checkpoints for edge hardware.
 
 ---
 
 ## Unified CLI Inference (`inference/predict_video.py`)
 
-### 1. Single-Model Road Segmentation (Recommended Real-Time Profile)
+### 1. Run Directly from Hugging Face Hub (Model-Only, No Dataset Needed)
 
 ```bash
 python inference/predict_video.py \
   --source path/to/dashcam.mp4 \
-  --road-model weights/best.pt \
+  --hf-repo Thippeswammy/adas-indian-road-yolov8l-seg \
   --resolution 854 480 \
   --conf 0.75 \
-  --alpha 0.5 \
   --save outputs/road_segmented.mp4
 ```
 
-### 2. Dual-Model ADAS Safe-Corridor Mode
+### 2. Generate a Side-by-Side ADAS Inference Demo Clip (`Input | Output`)
 
-Combines the road model with a general object segmentation/detection checkpoint (such as `yolo11x-seg.pt` or `yolov8m.pt`) to subtract detected vehicles and pedestrians from the drivable road mask:
+Ideal for creating showcase clips for GitHub, Wiki, and the Hugging Face Model Card:
+
+```bash
+python inference/predict_video.py \
+  --source path/to/dashcam.mp4 \
+  --hf-repo Thippeswammy/adas-indian-road-yolov8l-seg \
+  --resolution 854 480 \
+  --conf 0.75 \
+  --side-by-side \
+  --max-frames 300 \
+  --no-display \
+  --save outputs/demo_inference.mp4
+```
+
+### 3. Dual-Model ADAS Safe-Corridor Mode
+
+Combines `RoadSeg` with an obstacle model (e.g., `yolo11x-seg.pt`) to subtract detected vehicles and pedestrians from the drivable road mask:
 
 ```bash
 python inference/predict_video.py \
@@ -32,7 +47,7 @@ python inference/predict_video.py \
   --save outputs/adas_safe_corridor.mp4
 ```
 
-### 3. Headless Batch Image Inference with SLIC Refinement
+### 4. Headless Batch Image Inference with SLIC Refinement
 
 ```bash
 python inference/predict_video.py \
@@ -49,27 +64,28 @@ python inference/predict_video.py \
 | Flag | Default | Description |
 | :--- | :--- | :--- |
 | `--source` | *(required)* | Video file, single image, directory of images, or webcam index (`0`). |
-| `--road-model` | `weights/best.pt` | Path to fine-tuned YOLOv8-Seg road weights. |
+| `--road-model` | `weights/best.pt` | Local path to fine-tuned YOLOv8-Seg road weights. |
+| `--hf-repo` | `None` | Hugging Face model repo ID to auto-download `best.pt` only (overrides `--road-model`). |
 | `--object-model` | `None` | Optional secondary YOLO model for obstacle detection & safe-area subtraction. |
-| `--resolution W H` | Original | Resize input frames before inference (e.g., `854 480` for optimal speed/IoU balance). |
+| `--resolution W H` | Original | Resize input frames before inference (recommended: `854 480`). |
 | `--conf` | `0.75` | Confidence threshold for segmentation masks and obstacle boxes. |
 | `--alpha` | `0.5` | Transparency weight for blending the green drivable road overlay. |
 | `--superpixel` | `none` | Optional SLIC boundary post-processing: `none`, `majority`, or `any`. |
+| `--side-by-side` | `False` | Render `Input Dashcam Frame | YOLOv8l-Seg ADAS Output` side-by-side. |
+| `--max-frames` | `None` | Optional cap on processed frames (great for short demo clips). |
 | `--device` | Auto | Explicit device string (`cuda`, `0`, or `cpu`). |
 | `--save` | `None` | Output video path (`.mp4`) or output directory for images. |
-| `--no-display` | `False` | Disable OpenCV GUI window for servers / SSH sessions. |
+| `--no-display` | `False` | Disable OpenCV GUI window for headless servers / SSH sessions. |
 
 ---
 
 ## Exporting for Edge ADAS Deployment (ONNX / TensorRT)
 
-Because `RoadSeg` is a standard Ultralytics YOLOv8l-Seg checkpoint, it can be exported directly for NVIDIA Jetson, TensorRT, or ONNX Runtime deployments:
-
 ```bash
 # Export to ONNX (simplified)
 yolo export model=weights/best.pt format=onnx imgsz=640 simplify=True
 
-# Export to TensorRT FP16 engine (run on the target NVIDIA GPU / Jetson device)
+# Export to TensorRT FP16 engine (run on target NVIDIA GPU / Jetson)
 yolo export model=weights/best.pt format=engine imgsz=640 half=True
 ```
 
@@ -77,6 +93,6 @@ yolo export model=weights/best.pt format=engine imgsz=640 half=True
 
 ## Legacy & Desktop Packaging Scripts
 
-Original research scripts are archived under `inference/legacy/` for reproducibility:
-- `RoadSegmentPresentTesting.py`: Includes experimental Kalman filter tracking (`filterpy`) and morphological mask smoothing.
-- `Road_segment_for_creating_exe_file.py`: Reference script prepared for bundling with PyInstaller into a Windows `.exe`.
+Archived experimental scripts live under `inference/legacy/` (all refactored with CLI flags):
+- `RoadSegmentPresentTesting.py`: Kalman filter tracking (`filterpy`) + morphological mask smoothing.
+- `Road_segment_for_creating_exe_file.py`: Reference script prepared for bundling with PyInstaller.
